@@ -24,3 +24,5 @@ A focused stock management application for KGN Suppliers.
 7. Run `npm run dev`.
 
 Open `http://localhost:3000`. The root route opens the inventory screen.
+
+The seeded Owner account uses `kgnwatersuppliers786@gmail.com`. Its password is read from the `SEED_ADMIN_PASSWORD` environment variable and is never stored in this repository.

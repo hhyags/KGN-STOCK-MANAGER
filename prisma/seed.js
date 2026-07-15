@@ -16,11 +16,11 @@ async function main() {
   }
 
   await prisma.user.upsert({
-    where: { email: 'owner@example.com' },
+    where: { email: 'kgnwatersuppliers786@gmail.com' },
     update: {},
     create: {
       name: 'Stock Owner',
-      email: 'owner@example.com',
+      email: 'kgnwatersuppliers786@gmail.com',
       passwordHash: hashPassword(password),
       role: 'Owner',
       status: 'Active',
@@ -81,7 +81,7 @@ async function main() {
     },
   });
 
-  console.log('Stock management seed completed. Login: owner@example.com');
+  console.log('Stock management seed completed. Login: kgnwatersuppliers786@gmail.com');
 }
 
 main()
