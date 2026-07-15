@@ -1,0 +1,42 @@
+name: KGN ERP CI/CD
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout Code Repository
+      uses: actions/checkout@v4
+
+    - name: Set up Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '20'
+        cache: 'npm'
+
+    - name: Install System Dependencies
+      run: |
+        npm ci
+
+    - name: Run Schema Code Generations
+      run: |
+        npx prisma generate
+      env:
+        DATABASE_URL: "file:./dev.db"
+
+    - name: Execute Programmatic Integration Tests
+      run: |
+        node tests/run-tests.js
+
+    - name: Compile Optimized Next.js Build
+      run: |
+        npm run build
+      env:
+        DATABASE_URL: "file:./dev.db"
+        GEMINI_API_KEY: "MOCK_KEY"

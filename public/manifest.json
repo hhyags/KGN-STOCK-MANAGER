@@ -1,0 +1,17 @@
+{
+  "name": "KGN Suppliers",
+  "short_name": "KGN Suppliers",
+  "description": "Pure Water & Beverage Delivery Business by Khaja Baba",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#2563eb",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

@@ -1,0 +1,509 @@
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// 1. Authentication Models (Better Auth standard)
+model User {
+  id                  String        @id @default(uuid())
+  name                String?
+  email               String        @unique
+  passwordHash        String?
+  role                String        @default("Sales") // Owner, Admin, Warehouse, Sales, Delivery, Accountant
+  status              String        @default("Active") // Active, Inactive, Locked
+  failedLoginAttempts Int           @default(0)
+  lockoutUntil        DateTime?
+  twoFactorEnabled    Boolean       @default(false)
+  twoFactorSecret     String?
+  
+  // Standard Audit & Soft Delete
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+  deletedAt           DateTime?
+  createdBy           String?
+  updatedBy           String?
+
+  sessions            Session[]
+  activityLogs        ActivityLog[]
+  deliveries          Delivery[]
+}
+
+model Session {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id])
+  token     String    @unique
+  expiresAt DateTime
+  userAgent String?
+  ipAddress String?
+  
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  createdBy String?
+  updatedBy String?
+}
+
+model VerificationToken {
+  id         String    @id @default(uuid())
+  identifier String
+  token      String    @unique
+  expiresAt  DateTime
+  
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  deletedAt  DateTime?
+  createdBy  String?
+  updatedBy  String?
+}
+
+// 2. Notification Model
+model Notification {
+  id        String    @id @default(uuid())
+  type      String    // LOW_STOCK, EXPIRY_WARNING, PAYMENT_DUE, LARGE_ORDER, DELIVERY_ASSIGNED, FAILED_PAYMENT, OUT_OF_STOCK
+  title     String
+  message   String
+  read      Boolean   @default(false)
+  
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  createdBy String?
+  updatedBy String?
+}
+
+// 3. Multi-Warehouse Models
+model Warehouse {
+  id            String              @id @default(uuid())
+  name          String              // Main Warehouse, Shop Inventory, Delivery Vehicle Stock
+  location      String?
+  
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+  deletedAt     DateTime?
+  createdBy     String?
+  updatedBy     String?
+
+  inventories   Inventory[]
+  transfersFrom WarehouseTransfer[] @relation("SourceWarehouse")
+  transfersTo   WarehouseTransfer[] @relation("DestWarehouse")
+}
+
+// 4. Products, Category, Brand Models
+model Category {
+  id        String    @id @default(uuid())
+  name      String    @unique
+  
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  createdBy String?
+  updatedBy String?
+
+  products  Product[]
+}
+
+model Brand {
+  id        String    @id @default(uuid())
+  name      String    @unique
+  
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  createdBy String?
+  updatedBy String?
+
+  products  Product[]
+}
+
+model Product {
+  id           String              @id @default(uuid())
+  name         String
+  description  String?
+  sku          String              @unique
+  barcode      String?
+  qrCode       String?
+  hsnCode      String?
+  price        Float               // selling price
+  retailPrice  Float?              // MRP
+  costPrice    Float?              // purchase/cost price
+  taxRate      Float               @default(18.0) // GST %
+  discount     Float               @default(0)
+  unit         String              @default("Piece") // Bottle, Can, Box, Carton, Piece, Kg, Litre
+  status       String              @default("Active") // Active, Inactive
+  minStock     Float               @default(10)
+  maxStock     Float               @default(1000)
+  reorderLevel Float               @default(20)
+  shelfLife    String?
+  imageUrl     String?
+  
+  categoryId   String
+  category     Category            @relation(fields: [categoryId], references: [id])
+  brandId      String
+  brand        Brand               @relation(fields: [brandId], references: [id])
+  supplierId   String?
+  supplier     Supplier?           @relation(fields: [supplierId], references: [id])
+  
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+  deletedAt    DateTime?
+  createdBy    String?
+  updatedBy    String?
+
+  inventories       Inventory[]
+  invoiceItems      InvoiceItem[]
+  purchaseItems     PurchaseItem[]
+  reservations      StockReservation[]
+  transfers         WarehouseTransfer[]
+  images            ProductImage[]
+  stockTransactions StockTransaction[]
+}
+
+model ProductImage {
+  id          String    @id @default(uuid())
+  productId   String
+  product     Product   @relation(fields: [productId], references: [id])
+  url         String
+  sortOrder   Int       @default(0)
+  
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+  createdBy   String?
+  updatedBy   String?
+}
+
+model StockTransaction {
+  id          String    @id @default(uuid())
+  productId   String
+  product     Product   @relation(fields: [productId], references: [id])
+  warehouseId String
+  type        String    // IN, OUT, ADJUSTMENT, RETURN, TRANSFER, INITIAL
+  quantity    Float
+  reference   String?   // PO number, Invoice number, etc.
+  notes       String?
+  
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+  createdBy   String?
+  updatedBy   String?
+}
+
+// 5. Inventory Ledger
+model Inventory {
+  id               String    @id @default(uuid())
+  productId        String
+  product          Product   @relation(fields: [productId], references: [id])
+  warehouseId      String
+  warehouse        Warehouse @relation(fields: [warehouseId], references: [id])
+  quantity         Float     @default(0)
+  reservedQuantity Float     @default(0)
+  batchNumber      String?
+  expiryDate       DateTime?
+  rackLocation     String?
+  
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  deletedAt        DateTime?
+  createdBy        String?
+  updatedBy        String?
+}
+
+// 6. Stock Movements & Reservation
+model WarehouseTransfer {
+  id              String    @id @default(uuid())
+  productId       String
+  product         Product   @relation(fields: [productId], references: [id])
+  fromWarehouseId String
+  fromWarehouse   Warehouse @relation("SourceWarehouse", fields: [fromWarehouseId], references: [id])
+  toWarehouseId   String
+  toWarehouse     Warehouse @relation("DestWarehouse", fields: [toWarehouseId], references: [id])
+  quantity        Float
+  status          String    @default("PENDING") // PENDING, COMPLETED, CANCELLED
+  
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  deletedAt       DateTime?
+  createdBy       String?
+  updatedBy       String?
+}
+
+model StockReservation {
+  id         String    @id @default(uuid())
+  productId  String
+  product    Product   @relation(fields: [productId], references: [id])
+  quantity   Float
+  orderType  String    // MARRIAGE, CORPORATE, EVENT
+  notes      String?
+  expiresAt  DateTime?
+  status     String    @default("ACTIVE") // ACTIVE, RELEASED, FULFILLED
+  
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  deletedAt  DateTime?
+  createdBy  String?
+  updatedBy  String?
+}
+
+// 7. Customers & Suppliers CRM
+model Supplier {
+  id                 String          @id @default(uuid())
+  name               String
+  contactPerson      String?
+  phone              String?
+  email              String?
+  address            String?
+  gstNumber          String?
+  rating             Float           @default(5.0)
+  outstandingBalance Float           @default(0)
+  
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+  deletedAt          DateTime?
+  createdBy          String?
+  updatedBy          String?
+
+  purchaseOrders     PurchaseOrder[]
+  products           Product[]
+}
+
+model Customer {
+  id                 String    @id @default(uuid())
+  name               String
+  phone              String?
+  email              String?
+  address            String?
+  gstNumber          String?
+  creditLimit        Float     @default(0)
+  outstandingBalance Float     @default(0)
+  loyaltyPoints      Int       @default(0)
+  preferredPricing   String?   // RETAIL, WHOLESALE, SPECIAL
+  notes              String?
+  
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+  deletedAt          DateTime?
+  createdBy          String?
+  updatedBy          String?
+
+  invoices           Invoice[]
+}
+
+// 8. Purchasing
+model PurchaseOrder {
+  id            String         @id @default(uuid())
+  supplierId    String
+  supplier      Supplier       @relation(fields: [supplierId], references: [id])
+  status        String         @default("DRAFT") // DRAFT, ORDERED, RECEIVED, CANCELLED
+  totalAmount   Float          @default(0)
+  paidAmount    Float          @default(0)
+  paymentStatus String         @default("UNPAID") // UNPAID, PARTIAL, PAID
+  notes         String?
+  
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  deletedAt     DateTime?
+  createdBy     String?
+  updatedBy     String?
+
+  items         PurchaseItem[]
+}
+
+model PurchaseItem {
+  id              String        @id @default(uuid())
+  purchaseOrderId String
+  purchaseOrder   PurchaseOrder @relation(fields: [purchaseOrderId], references: [id])
+  productId       String
+  product         Product       @relation(fields: [productId], references: [id])
+  quantity        Float
+  costPrice       Float
+  batchNumber     String?
+  expiryDate      DateTime?
+  
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  deletedAt       DateTime?
+  createdBy       String?
+  updatedBy       String?
+}
+
+// 9. Invoices & Billing
+model Invoice {
+  id            String        @id @default(uuid())
+  invoiceNumber String        @unique // Format: KGN-YYYY-XXXX
+  customerId    String?
+  customer      Customer?     @relation(fields: [customerId], references: [id])
+  orderType     String        @default("RETAIL") // RETAIL, WHOLESALE, MARRIAGE, CORPORATE
+  status        String        @default("PAID") // PAID, PARTIAL, UNPAID, CANCELLED
+  subtotal      Float         @default(0)
+  discount      Float         @default(0)
+  gst           Float         @default(0)
+  total         Float         @default(0)
+  paidAmount    Float         @default(0)
+  paymentMethod String        @default("CASH") // CASH, UPI, CREDIT, SPLIT
+  notes         String?
+  
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  deletedAt     DateTime?
+  createdBy     String?
+  updatedBy     String?
+
+  items         InvoiceItem[]
+  returns       Returns[]
+  refunds       Refunds[]
+  deliveries    Delivery[]
+}
+
+model InvoiceItem {
+  id         String    @id @default(uuid())
+  invoiceId  String
+  invoice    Invoice   @relation(fields: [invoiceId], references: [id])
+  productId  String
+  product    Product   @relation(fields: [productId], references: [id])
+  quantity   Float
+  unitPrice  Float
+  taxRate    Float     @default(18.0)
+  
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  deletedAt  DateTime?
+  createdBy  String?
+  updatedBy  String?
+}
+
+// 10. Returns & Refunds
+model Returns {
+  id        String    @id @default(uuid())
+  invoiceId String
+  invoice   Invoice   @relation(fields: [invoiceId], references: [id])
+  reason    String?
+  status    String    @default("COMPLETED")
+  
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  createdBy String?
+  updatedBy String?
+}
+
+model Refunds {
+  id        String    @id @default(uuid())
+  invoiceId String
+  invoice   Invoice   @relation(fields: [invoiceId], references: [id])
+  amount    Float
+  reason    String?
+  
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  createdBy String?
+  updatedBy String?
+}
+
+// 11. Logistics & Deliveries
+model Delivery {
+  id             String    @id @default(uuid())
+  invoiceId      String
+  invoice        Invoice   @relation(fields: [invoiceId], references: [id])
+  driverId       String?
+  driver         User?     @relation(fields: [driverId], references: [id])
+  vehicleDetails String?
+  route          String?
+  status         String    @default("PENDING") // PENDING, ASSIGNED, DISPATCHED, DELIVERED, FAILED
+  otp            String?
+  signatureUrl   String?
+  proofPhotoUrl  String?
+  notes          String?
+  deliveryTime   DateTime?
+  
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  deletedAt      DateTime?
+  createdBy      String?
+  updatedBy      String?
+}
+
+// 12. Accounting & Expenses
+model Expense {
+  id              String    @id @default(uuid())
+  title           String
+  amount          Float
+  category        String    // SALARY, FUEL, RENT, UTILITIES, OTHERS
+  referenceNumber String?
+  notes           String?
+  
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  deletedAt       DateTime?
+  createdBy       String?
+  updatedBy       String?
+}
+
+model Payment {
+  id        String    @id @default(uuid())
+  amount    Float
+  type      String    // CASH, BANK
+  direction String    // IN, OUT
+  reference String?
+  notes     String?
+  
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  createdBy String?
+  updatedBy String?
+}
+
+// 13. Audit & Logging
+model ActivityLog {
+  id        String    @id @default(uuid())
+  userId    String?
+  user      User?     @relation(fields: [userId], references: [id])
+  action    String    // CREATE_PRODUCT, POS_SALE, etc.
+  details   String?
+  ipAddress String?
+  
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  createdBy String?
+  updatedBy String?
+}
+
+model FileAttachment {
+  id            String    @id @default(uuid())
+  fileName      String
+  fileType      String
+  fileUrl       String
+  referenceType String    // PRODUCT, DELIVERY, GST, PURCHASE
+  referenceId   String
+  
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  deletedAt     DateTime?
+  createdBy     String?
+  updatedBy     String?
+}
+
+model AppSettings {
+  id            String    @id @default(uuid())
+  companyName   String    @default("KGN Suppliers")
+  gstNumber     String?
+  address       String?
+  phone         String?
+  email         String?
+  businessHours String?
+  taxSettings   String?
+  
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  deletedAt     DateTime?
+  createdBy     String?
+  updatedBy     String?
+}
