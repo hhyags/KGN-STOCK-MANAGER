@@ -38,7 +38,7 @@ export default function LoginPage() {
             <Droplet size={32} className="kgn-logo-icon-svg" />
           </div>
           <h2>KGN Suppliers</h2>
-          <p>AI-Powered ERP Business Platform</p>
+          <p>Secure Stock &amp; Inventory Management</p>
         </div>
 
         {error && (
@@ -57,8 +57,7 @@ export default function LoginPage() {
                 id="email"
                 name="email"
                 required
-                placeholder="owner@kgn.com"
-                defaultValue="owner@kgn.com"
+                placeholder="kgnwatersuppliers786@gmail.com"
               />
             </div>
           </div>
@@ -73,7 +72,6 @@ export default function LoginPage() {
                 name="password"
                 required
                 placeholder="••••••••"
-                defaultValue="password123"
               />
             </div>
           </div>
@@ -95,14 +93,6 @@ export default function LoginPage() {
           </button>
         </form>
 
-        <div className="kgn-login-footer">
-          <p>Seeded Credentials for Local Verification:</p>
-          <div className="kgn-creds-list">
-            <span>Owner: <strong>owner@kgn.com</strong> / password123</span>
-            <span>Sales: <strong>sales@kgn.com</strong> / password123</span>
-            <span>Warehouse: <strong>warehouse@kgn.com</strong> / password123</span>
-          </div>
-        </div>
       </div>
 
       <style jsx global>{`

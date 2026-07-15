@@ -332,20 +332,20 @@ export default function ProductsClient({
                           <div style={{ display: 'flex', gap: '6px' }}>
                             <a
                               href={`/dashboard/products/${p.id}`}
-                              style={{ padding: '6px', borderRadius: '6px', border: '1px solid #e2e8f0', background: 'white', cursor: 'pointer', display: 'flex', color: '#475569' }}
+                              className="kgn-icon-action kgn-icon-action-view"
                               title="View Details"
                             >
                               <Eye size={14} />
                             </a>
                             <button
-                              style={{ padding: '6px', borderRadius: '6px', border: '1px solid #e2e8f0', background: 'white', cursor: 'pointer', display: 'flex', color: '#475569' }}
+                              className="kgn-icon-action kgn-icon-action-edit"
                               onClick={() => { setEditProduct(p); setShowModal(true) }}
                               title="Edit"
                             >
                               <Edit size={14} />
                             </button>
                             <button
-                              style={{ padding: '6px', borderRadius: '6px', border: '1px solid #fee2e2', background: 'white', cursor: 'pointer', display: 'flex', color: '#ef4444' }}
+                              className="kgn-icon-action kgn-icon-action-delete"
                               onClick={() => setShowConfirm(p.id)}
                               title="Delete"
                             >
